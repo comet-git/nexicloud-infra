@@ -1,0 +1,22 @@
+# Configuration fail2ban du CT 120 lb-corp (NexiCloud)
+[DEFAULT]
+# jamais bannis : le nœud, la supervision, ansible, le réseau d'administration
+ignoreip = 127.0.0.1/8 192.168.1.1 192.168.1.40 192.168.1.41 192.168.56.0/24
+backend = systemd
+banaction = iptables-multiport
+
+# tentatives de connexion SSH ratées
+[sshd]
+enabled  = true
+maxretry = 5
+findtime = 10m
+bantime  = 10m
+
+# anti-DDoS HTTP : plus de 100 requêtes en 10 secondes = 5 minutes de bannissement
+[haproxy-flood]
+enabled  = true
+port     = http
+filter   = haproxy-flood
+maxretry = 100
+findtime = 10
+bantime  = 5m
