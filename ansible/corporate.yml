@@ -1,0 +1,15 @@
+- hosts: corporate
+  tasks:
+    - name: Page accueil Corporate
+      copy:
+        content: "<h1>NexiCloud Corporate - {{ inventory_hostname_short }}</h1>\n"
+        dest: /var/www/html/index.html
+
+    - name: Dossier de la documentation
+      file: { path: /var/www/html/doc, state: directory, mode: "0755" }
+
+    - name: Documentation du projet (générée sur le nœud par /root/doc-site/build.py)
+      template:
+        src: templates/doc-index.html.j2
+        dest: /var/www/html/doc/index.html
+        mode: "0644"

@@ -1,0 +1,84 @@
+---
+# Pare-feu iptables sur chaque CT (constat n°4 du rapport d'intrusion), sur le modèle de lb-corp.
+# lb-corp (CT 120) garde ses propres règles (fail2ban y ajoute ses chaînes) : il est exclu.
+# Usage : ansible-playbook -i inventaire.ini pare-feu-ct.yml [--limit <hôte>] [--check --diff]
+- name: Pare-feu des CT
+  hosts: all:!lb-corp.nexicloud.sio
+  serial: 1                      # un CT à la fois (installation apt + test)
+  vars:
+    ssh_sources: [192.168.1.1, 192.168.1.41, 192.168.56.0/24]
+    node_exporter: true
+    admin: [192.168.1.1, 192.168.56.0/24]
+    regles:
+      web-corp1.nexicloud.sio: &web
+        - { port: 80, sources: [192.168.1.20, 192.168.1.1, 192.168.56.0/24], commentaire: "web : le load-balancer (et l'administration pour les tests)" }
+      web-corp2.nexicloud.sio: *web
+      web-corp3.nexicloud.sio: *web
+      web-corp4.nexicloud.sio: *web
+      dns.nexicloud.sio:
+        - { port: 53, protos: [udp, tcp], sources: [192.168.1.0/24, 192.168.56.0/24], commentaire: "DNS : les CT et le réseau d'administration" }
+      boutique.nexicloud.sio:
+        - { port: 80, sources: [0.0.0.0/0], commentaire: "boutique HTTP : ouverte à tous (redirigée vers HTTPS)" }
+        - { port: 443, sources: [0.0.0.0/0], commentaire: "boutique HTTPS : ouverte à tous" }
+      db-master.nexicloud.sio:
+        - { port: 3306, sources: [192.168.1.30, 192.168.1.32], commentaire: "MariaDB : boutique-web (compte shop) et le slave (réplication)" }
+      db-slave.nexicloud.sio:
+        - { port: 3306, sources: [192.168.1.30], commentaire: "MariaDB : boutique-web (lecture)" }
+      supervision.nexicloud.sio:
+        - { port: 9090, sources: [192.168.1.1, 192.168.56.0/24], commentaire: "interface Prometheus : administration seulement" }
+    ouvertures: "{{ regles[inventory_hostname] | default([]) }}"
+  environment:
+    DEBIAN_FRONTEND: noninteractive
+    LC_ALL: C.UTF-8
+  tasks: &taches
+    - name: Ne pas sauvegarder automatiquement les règles à l'installation
+      ansible.builtin.debconf:
+        name: iptables-persistent
+        question: "iptables-persistent/{{ item }}"
+        vtype: boolean
+        value: "false"
+      loop: [autosave_v4, autosave_v6]
+
+    - name: iptables-persistent (recharge les règles au démarrage)
+      ansible.builtin.apt:
+        name: iptables-persistent
+        install_recommends: false
+        state: present
+      async: 1800
+      poll: 10
+
+    - name: Dossier /etc/iptables
+      ansible.builtin.file: { path: /etc/iptables, state: directory, mode: "0755" }
+
+    - name: Règles IPv4 (testées par iptables-restore --test avant d'être posées)
+      ansible.builtin.template:
+        src: templates/rules.v4.j2
+        dest: /etc/iptables/rules.v4
+        mode: "0640"
+        validate: iptables-restore --test %s
+      notify: recharger
+
+    - name: Règles IPv6
+      ansible.builtin.template:
+        src: templates/rules.v6.j2
+        dest: /etc/iptables/rules.v6
+        mode: "0640"
+        validate: ip6tables-restore --test %s
+      notify: recharger
+
+  handlers: &handlers
+    - name: recharger
+      ansible.builtin.shell: iptables-restore < /etc/iptables/rules.v4 && ip6tables-restore < /etc/iptables/rules.v6
+
+- name: Pare-feu du CT ansible lui-même (SSH depuis le nœud et l'administration seulement)
+  hosts: localhost
+  connection: local
+  vars:
+    ssh_sources: [192.168.1.1, 192.168.56.0/24]
+    node_exporter: false
+    ouvertures: []
+  environment:
+    DEBIAN_FRONTEND: noninteractive
+    LC_ALL: C.UTF-8
+  tasks: *taches
+  handlers: *handlers

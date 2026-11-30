@@ -1,0 +1,49 @@
+---
+# Mises à jour de sécurité (constat n°2 du rapport d'intrusion)
+# Un CT à la fois (serial: 1) : le disque du PoC est lent, jamais d'apt en parallèle.
+- name: Mises à jour des CT gérés
+  hosts: all
+  serial: 1
+  environment:
+    DEBIAN_FRONTEND: noninteractive
+    LC_ALL: C.UTF-8
+  tasks: &taches
+    - name: Liste des paquets (apt-get update)
+      ansible.builtin.command: apt-get update -q
+      changed_when: false
+
+    - name: Nombre de mises à jour en attente
+      ansible.builtin.shell: apt-get -s upgrade | grep -c '^Inst' || true
+      register: attente
+      changed_when: false
+
+    - name: Mise à jour (garde les fichiers de config existants)
+      ansible.builtin.command: >
+        apt-get -y -q --no-install-recommends
+        -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold upgrade
+      async: 3600
+      poll: 15
+      when: attente.stdout | int > 0
+
+    - name: dpkg propre après la mise à jour
+      ansible.builtin.command: dpkg --audit
+      register: audit
+      changed_when: false
+      failed_when: audit.stdout | length > 0
+
+    - name: Services en échec
+      ansible.builtin.command: systemctl --failed --no-legend --plain
+      register: echecs
+      changed_when: false
+
+    - name: Bilan
+      ansible.builtin.debug:
+        msg: "{{ inventory_hostname }} : {{ attente.stdout }} paquet(s) mis à jour, services en échec : {{ echecs.stdout_lines | length }} {{ echecs.stdout_lines }}"
+
+- name: Mise à jour du CT ansible lui-même
+  hosts: localhost
+  connection: local
+  environment:
+    DEBIAN_FRONTEND: noninteractive
+    LC_ALL: C.UTF-8
+  tasks: *taches

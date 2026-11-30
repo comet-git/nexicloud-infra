@@ -1,0 +1,25 @@
+---
+# Durcissement SSH : connexion root par clé uniquement (constat n°1 du rapport d'intrusion)
+- name: SSH par clés uniquement
+  hosts: all
+  serial: 1            # un CT à la fois : si un CT échoue, on s'arrête avant les autres
+  tasks:
+    - name: Clé publique du nœud PMX1 (second accès d'administration)
+      ansible.posix.authorized_key:
+        user: root
+        key: "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAACAQDXHhHwhvLhwFq1a005njTMWW/c4AxlCocae7hAY7mjjN7rWTtacUYgHxSauffwlpbirKcHrG0OKX6wYE+VLE6YAUmu2up3RmXuIxOpLCbOuJ82tfq3/t0Hg/rKP8wfSybZ3Q+Xi9zLHwQ/iAXsfL0uOHuYzZi/7286iV0PWfbQivoNgNu7dkb6rgRPQJqYB7GPZHugjtfcGhMa5M2ZPADsk7Ex2+0zC81x1XX+Z2N6U93aDn7FnFyr4Fg/9wizk7b2OGDW2bT9lEnYkUOWxNOwN19s7t1VuAsaKiKfQXeMTaX6dgxCyq4SDmh/NlKIh5YiyE63ePp6F68FW44whw7C46F/y7kU3teRkF8O5rJYSOE/bltY/sWz9515tnzFHmW+IKlEkkdHy3HX9Dt0ajJZ03klYl2e0V2h+VsCqLKFzW/+c60ZktbtFU7zsyetBktaVS/BTVVg97JjWeBAphInQfKsNwVPlq6dxa2ixi5S2wXajj2WsyZuLSFmjZpI3AnND6C7NMaZcV3gLPVizdHVYe/AUC+0XUVf8N1+QOir+CL6d4e9DPF0Xs7Iz1bTOXBdVHVTO7vAQWj9DbGdZsN5AIeAefNTwgDlaCBiTkGR0LJb/UUitE0v5z5C5hISppJmxA85sB35aSeJZuuwFiSWM9tnnE+YveV2sLauHVm3AQ== root@PMX1"
+
+    - name: Fichier de durcissement dans sshd_config.d
+      ansible.builtin.copy:
+        dest: /etc/ssh/sshd_config.d/10-nexicloud.conf
+        mode: "0644"
+        content: |
+          # Géré par Ansible (durcissement-ssh.yml)
+          PermitRootLogin prohibit-password
+          PasswordAuthentication no
+          KbdInteractiveAuthentication no
+      notify: redemarrer ssh
+
+  handlers:
+    - name: redemarrer ssh
+      ansible.builtin.shell: sshd -t && systemctl restart ssh

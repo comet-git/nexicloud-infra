@@ -1,0 +1,30 @@
+# Pare-feu du CT {{ inventory_hostname }} : géré par Ansible (pare-feu-ct.yml), ne pas modifier à la main.
+# Principe : tout est bloqué en entrée, sauf ce qui est explicitement autorisé (modèle de lb-corp).
+*filter
+:INPUT DROP [0:0]
+:FORWARD DROP [0:0]
+:OUTPUT ACCEPT [0:0]
+# boucle locale et réponses aux connexions déjà établies
+-A INPUT -i lo -j ACCEPT
+-A INPUT -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+-A INPUT -m conntrack --ctstate INVALID -j DROP
+# ping autorisé mais limité (5 par seconde)
+-A INPUT -p icmp --icmp-type echo-request -m limit --limit 5/second --limit-burst 10 -j ACCEPT
+# SSH : seulement le nœud Proxmox, le CT ansible et le réseau d'administration
+{% for src in ssh_sources %}
+-A INPUT -p tcp --dport 22 -s {{ src }} -j ACCEPT
+{% endfor %}
+{% if node_exporter %}
+# supervision : agent node_exporter, seulement Prometheus (CT 140)
+-A INPUT -p tcp --dport 9100 -s 192.168.1.40 -j ACCEPT
+{% endif %}
+{% for o in ouvertures | default([]) %}
+# {{ o.commentaire }}
+{% for src in o.sources %}
+{% for proto in o.protos | default(['tcp']) %}
+-A INPUT -p {{ proto }} --dport {{ o.port }} -s {{ src }} -m conntrack --ctstate NEW -j ACCEPT
+{% endfor %}
+{% endfor %}
+{% endfor %}
+# tout le reste : bloqué par la politique DROP (voir les compteurs : iptables -L INPUT -v -n)
+COMMIT

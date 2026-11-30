@@ -1,0 +1,26 @@
+---
+# Durée de conservation des journaux systemd (RGPD art. 5.1.e : limitation de la conservation).
+# Les journaux contiennent les IP des visiteurs (HAProxy, nginx) : 6 mois au plus, et 200 Mo au plus par CT (disques de 4 Go).
+- name: Conservation des journaux
+  hosts: all
+  tasks: &taches
+    - name: Dossier journald.conf.d
+      ansible.builtin.file: { path: /etc/systemd/journald.conf.d, state: directory, mode: "0755" }
+    - name: Limites de conservation
+      ansible.builtin.copy:
+        dest: /etc/systemd/journald.conf.d/nexicloud.conf
+        mode: "0644"
+        content: |
+          # Géré par Ansible (journald.yml) : RGPD, limitation de la conservation
+          [Journal]
+          MaxRetentionSec=6month
+          SystemMaxUse=200M
+      notify: redemarrer journald
+  handlers: &handlers
+    - name: redemarrer journald
+      ansible.builtin.systemd: { name: systemd-journald, state: restarted }
+- name: CT ansible lui-même
+  hosts: localhost
+  connection: local
+  tasks: *taches
+  handlers: *handlers
