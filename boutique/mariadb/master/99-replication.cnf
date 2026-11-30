@@ -1,0 +1,5 @@
+[mysqld]
+bind-address = 0.0.0.0
+server-id    = 1
+log_bin      = /var/log/mysql/mysql-bin.log
+sync_binlog  = 1    # écrit le binlog sur disque à chaque transaction (incident du 28/11)

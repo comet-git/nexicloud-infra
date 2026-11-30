@@ -1,0 +1,29 @@
+# Boutique NexiCloud : HTTP redirigé vers HTTPS (bloc D)
+server {
+    listen 80 default_server;
+    server_name _;
+    return 301 https://boutique.nexicloud.sio$request_uri;
+}
+server {
+    listen 443 ssl default_server;
+    http2 on;
+    server_name boutique.nexicloud.sio;
+    ssl_certificate     /etc/ssl/nexicloud/boutique.crt;
+    ssl_certificate_key /etc/ssl/nexicloud/boutique.key;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    # En production (certificat Let's Encrypt) : ajouter Strict-Transport-Security
+    add_header X-Content-Type-Options nosniff always;
+    add_header X-Frame-Options SAMEORIGIN always;
+    add_header Referrer-Policy strict-origin-when-cross-origin always;
+    root /var/www/boutique;
+    index index.php;
+    client_max_body_size 16m;
+    location / { try_files $uri $uri/ /index.php?$args; }
+    location = /xmlrpc.php { deny all; }                      # vieille interface souvent attaquée
+    location ~ /\.            { deny all; }                    # fichiers cachés (.htaccess, .git)
+    location ~* /uploads/.*\.php$ { deny all; }                # aucun PHP exécuté depuis les envois
+    location ~ \.php$ {
+        include snippets/fastcgi-php.conf;
+        fastcgi_pass unix:/run/php/php8.4-fpm.sock;
+    }
+}
