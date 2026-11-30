@@ -1,0 +1,9 @@
+# Pare-feu du nœud PMX1 (constat n°3 du rapport d'intrusion) : les CT (bridge vmbr1) ne doivent pas joindre l'hyperviseur.
+# Seul le ping est permis depuis vmbr1. Les réponses aux connexions ouvertes par le nœud passent toujours (suivi des connexions).
+# L'accès d'administration (vmbr0, 192.168.56.0/24) n'est visé par aucune règle.
+[OPTIONS]
+enable: 1
+
+[RULES]
+IN ACCEPT -i vmbr1 -p icmp -log nolog # ping depuis les CT
+IN DROP -i vmbr1 -log nolog # tout le reste venant des CT : SSH, 8006, 3128, rpcbind

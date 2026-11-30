@@ -1,0 +1,5 @@
+# Pare-feu Proxmox activé pour le nœud. Politique d'entrée ACCEPT : on ne bloque que ce qui est listé dans host.fw (pas de risque de perdre l'interface web).
+[OPTIONS]
+enable: 1
+policy_in: ACCEPT
+policy_out: ACCEPT
