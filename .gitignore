@@ -1,0 +1,19 @@
+# Secrets : jamais versionnés (copier .env.example en .env et le remplir)
+.env
+*.env
+!.env.example
+
+# Clés, certificats, dumps
+*.key
+*.pem
+id_rsa*
+id_ed25519*
+*.sql
+*.sql.gz
+*.tar.zst
+
+# Copies de travail et journaux
+*.avant-*
+*.log
+*.out
+__pycache__/
